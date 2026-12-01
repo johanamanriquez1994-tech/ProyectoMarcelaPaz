@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -5,6 +7,17 @@ plugins {
     // KSP: genera el código de Room (DAO, base de datos) al compilar.
     alias(libs.plugins.ksp)
 }
+
+// Las credenciales de firma viven en keystore.properties (no versionado).
+// Si el archivo no existe (por ejemplo en CI o en el equipo de un compañero),
+// el release se compila sin firmar en lugar de fallar.
+val keystorePropertiesFile = rootProject.file("keystore.properties")
+val keystoreProperties = Properties().apply {
+    if (keystorePropertiesFile.exists()) {
+        keystorePropertiesFile.inputStream().use { load(it) }
+    }
+}
+val tieneCredencialesDeFirma = keystorePropertiesFile.exists()
 
 android {
     namespace = "com.mpazpro3.app"
@@ -20,6 +33,19 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    signingConfigs {
+        if (tieneCredencialesDeFirma) {
+            create("release") {
+                // rootProject.file() porque release.jks está en la raíz del proyecto,
+                // no dentro de app/.
+                storeFile = rootProject.file(keystoreProperties.getProperty("storeFile"))
+                storePassword = keystoreProperties.getProperty("storePassword")
+                keyAlias = keystoreProperties.getProperty("keyAlias")
+                keyPassword = keystoreProperties.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
@@ -27,6 +53,10 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+            // Firma solo si existen las credenciales locales (nunca versionadas).
+            if (tieneCredencialesDeFirma) {
+                signingConfig = signingConfigs.getByName("release")
+            }
         }
     }
 
