@@ -8,3 +8,9 @@
 .externalNativeBuild/
 .cxx/
 app/build/
+
+# --- Firma del APK de Release: credenciales locales, NUNCA subir ---
+release.jks
+*.jks
+*.keystore
+keystore.properties
